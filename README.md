@@ -2,11 +2,11 @@
 
 WADB is a tiny local ADB library for Android. It was designed for Thor’s Vision
 work mode and can be embedded in any Android app that needs a user-authorized
-shell on the same device. The published **1.0.0 AAR is 82,508 bytes (80.6 KiB)**.
+shell on the same device. The **1.0.1 AAR is approximately 81 KiB**.
 It uses Android’s TLS provider and Keystore. Its only declared runtime dependency
 is the Kotlin standard library. The AAR size measures the download from Maven
 Central; an app’s final APK contribution depends on R8 and the code it already
-includes. [Download the release AAR](https://repo.maven.apache.org/maven2/com/trinadhthatakula/wadb/1.0.0/wadb-1.0.0.aar)
+includes. [Download the release AAR](https://repo.maven.apache.org/maven2/com/trinadhthatakula/wadb/1.0.1/wadb-1.0.1.aar)
 
 WADB discovers the local pairing and connection ports, pairs with Android’s
 six-digit code, verifies the local debugging daemon, and supports both one-shot
@@ -27,7 +27,7 @@ the Android module.
 
 ```kotlin
 dependencies {
-    implementation("com.trinadhthatakula:wadb:1.0.0")
+    implementation("com.trinadhthatakula:wadb:1.0.1")
 }
 ```
 
@@ -143,8 +143,11 @@ To publish from a configured workstation, run `./gradlew :wadb:publishToMavenCen
 The Vanniktech plugin reads the Central Portal token and signing credentials from
 user-level Gradle properties.
 
-On GitHub, a version bump on `main` runs verification, publishes the library to
-Maven Central and creates a GitHub release. The workflow also supports manual
-dispatch from `main` to finish a release. It reads the `maven-central` environment secrets
+On GitHub, a version bump on `main` runs verification and publishes the library to
+Maven Central. The workflow downloads that AAR, attaches it to the GitHub release,
+and publishes the release with its changelog. Add `release-notes/v<version>.md` for
+handwritten notes. With no notes file, GitHub generates the changelog from merged PRs.
+The workflow also supports manual dispatch from `main` to finish a release.
+It reads the `maven-central` environment secrets
 `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` and
 `SIGNING_KEY_PASSWORD`.

@@ -48,7 +48,8 @@ jobs:
             fi
             [[ "$previous" == "$version" ]] && exit 0
           fi
-          if gh release view "v$version" >/dev/null 2>&1; then exit 0; fi
+          # A failed asset upload can leave a draft for a later run to finish.
+          if [[ "$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null)" == false ]]; then exit 0; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release=true" >> "$GITHUB_OUTPUT"
 
@@ -90,15 +91,28 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew :wadb:publishToMavenCentral --no-configuration-cache
-      - name: Wait for the release AAR to reach Central
+      - name: Download the published release AAR from Central
         timeout-minutes: 30
         run: |
           set -euo pipefail
           url="https://repo.maven.apache.org/maven2/com/trinadhthatakula/wadb/$VERSION/wadb-$VERSION.aar"
-          until curl --head --fail --silent --show-error --max-time 20 "$url" > /dev/null; do
+          asset="$RUNNER_TEMP/wadb-$VERSION.aar"
+          until curl --fail --location --silent --show-error --max-time 30 --output "$asset" "$url"; do
             sleep 30
           done
-      - name: Create the GitHub release
+          unzip -tq "$asset"
+      - name: Publish GitHub release notes and AAR
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [[ "$draft" == false ]]; then exit 0; fi
+          if [[ "$draft" != true ]]; then
+            notes=(--generate-notes)
+            if [[ -f "release-notes/$tag.md" ]]; then notes=(--notes-file "release-notes/$tag.md"); fi
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$tag" "${notes[@]}"
+          fi
+          gh release upload "$tag" "$RUNNER_TEMP/wadb-$VERSION.aar" --clobber
+          gh release edit "$tag" --draft=false

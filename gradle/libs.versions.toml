@@ -1,5 +1,5 @@
 [versions]
-wadb = "1.0.0"
+wadb = "1.0.1"
 demoName = "0.1"
 demoCode = "1"
 minSdk = "28"

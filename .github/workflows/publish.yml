@@ -1,0 +1,94 @@
+name: Publish to Maven Central
+
+on:
+  push:
+    branches: [main]
+    paths: [gradle.properties]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-maven-central
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the release version
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
+          [[ "$version" == *-SNAPSHOT ]] && exit 0
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          if [[ "$EVENT" == push ]]; then
+            # The initial import is released locally; later version bumps publish from main.
+            [[ "$BEFORE" == 0000000000000000000000000000000000000000 ]] && exit 0
+            previous=$(git show "${BEFORE}:gradle.properties" | sed -n 's/^VERSION_NAME=//p')
+            [[ "$previous" == "$version" ]] && exit 0
+          fi
+          if gh release view "v$version" >/dev/null 2>&1; then exit 0; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: detect
+    if: needs.detect.outputs.release == 'true'
+    environment: maven-central
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools platforms;android-37.2'
+      - name: Verify the library and demo
+        run: ./gradlew :wadb:testDebugUnitTest :wadb:lintRelease :wadb:assembleRelease :demo:assembleDebug :demo:lintDebug
+      - name: Check Central for an existing release
+        id: central
+        run: |
+          set -euo pipefail
+          url="https://repo.maven.apache.org/maven2/com/trinadhthatakula/wadb/$VERSION/wadb-$VERSION.pom"
+          status=$(curl --silent --show-error --retry 3 -o /dev/null -w '%{http_code}' "$url")
+          case "$status" in
+            200) echo 'upload=false' >> "$GITHUB_OUTPUT" ;;
+            404) echo 'upload=true' >> "$GITHUB_OUTPUT" ;;
+            *) echo "Central returned HTTP $status"; exit 1 ;;
+          esac
+      - name: Sign and publish the release AAR
+        if: steps.central.outputs.upload == 'true'
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew :wadb:publishToMavenCentral --no-configuration-cache
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes

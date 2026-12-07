@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">WADB Demo</string>
+    <string name="headline">Wireless debugging</string>
+    <string name="instructions">Tap Start pairing, then open Wireless debugging → Pair device with pairing code. Keep the dialog open and reply to the WADB notification with its six-digit code. You can also enter the code here in split screen.</string>
+    <string name="start_pairing">Start pairing</string>
+    <string name="manual_heading">Pair in split screen</string>
+    <string name="pairing_code">Six-digit pairing code</string>
+    <string name="pair">Pair with this device</string>
+    <string name="ready">Ready to pair</string>
+    <string name="searching">Looking for this device’s pairing dialog…</string>
+    <string name="enter_code">Pairing dialog found. Enter the six-digit code shown in Settings.</string>
+    <string name="reply_action">Enter pairing code</string>
+    <string name="pairing">Pairing with this device…</string>
+    <string name="success">Pairing succeeded. Look for WADB-Demo under Paired devices in Wireless debugging.</string>
+    <string name="invalid_input">Enter all six digits from the pairing dialog.</string>
+    <string name="timed_out">Pairing timed out. Open a new pairing dialog and use its code.</string>
+    <string name="pairing_failed">Pairing failed. Open a new pairing dialog and use its code.</string>
+    <string name="local_permission">Allow local network access in app permissions to discover the pairing dialog.</string>
+    <string name="search_expired">Pairing search expired. Open WADB Demo and tap Start pairing to retry.</string>
+    <string name="discovery_failed">Could not discover the pairing dialog. Check Wi-Fi and local network access, then start pairing again.</string>
+    <string name="status_channel">Pairing progress</string>
+    <string name="prompt_channel">Pairing code prompts</string>
+    <string name="connect_shell">Connect to shell</string>
+    <string name="looking_for_connection">Looking for this device’s Wireless debugging connection…</string>
+    <string name="authenticating">Authenticating the shell connection…</string>
+    <string name="shell_connected">Connected to this device’s ADB shell</string>
+    <string name="connection_missing">Could not find the device. Enable Wireless debugging on Wi-Fi and tap Connect to shell.</string>
+    <string name="shell_needs_pairing">Pair this demo first, then connect to the shell.</string>
+    <string name="shell_error">Shell connection failed: %1$s</string>
+    <string name="command_hint">Shell command</string>
+    <string name="run_command">Run command</string>
+    <string name="interrupt_command">Ctrl+C</string>
+    <string name="shell_exited">Shell exited. Tap Connect to shell to start a new one.</string>
+</resources>

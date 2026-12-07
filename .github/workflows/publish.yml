@@ -88,6 +88,14 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew :wadb:publishToMavenCentral --no-configuration-cache
+      - name: Wait for the release AAR to reach Central
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          url="https://repo.maven.apache.org/maven2/com/trinadhthatakula/wadb/$VERSION/wadb-$VERSION.aar"
+          until curl --head --fail --silent --show-error --max-time 20 "$url" > /dev/null; do
+            sleep 30
+          done
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

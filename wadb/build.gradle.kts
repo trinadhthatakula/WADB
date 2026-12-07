@@ -1,27 +1,30 @@
 import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
-    id("com.android.library") version "9.5.3"
-    id("com.vanniktech.maven.publish") version "0.37.0"
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.maven.publish)
 }
 
 android {
     namespace = "com.trinadhthatakula.wadb"
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 2
-        }
+        version = release(libs.versions.compileSdk.get().toInt())
     }
 
     defaultConfig {
-        // Thor can load the library on its older devices and gate pairing separately.
-        minSdk = 28
+        // Hosts with older devices can gate the wireless debugging API at runtime.
+        minSdk = libs.versions.minSdk.get().toInt()
+        buildConfigField("int", "WIRELESS_MIN_SDK", libs.versions.wirelessMinSdk.get())
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures.buildConfig = true
+
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
+        targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
     }
 
     lint {
@@ -32,20 +35,25 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
+        jvmTarget.set(JvmTarget.fromTarget(libs.versions.jvmTarget.get()))
+        // Keep the 1.0 library usable by hosts on Kotlin 2.2.
+        languageVersion.set(KotlinVersion.fromVersion(libs.versions.consumerKotlin.get().substringBeforeLast('.')))
     }
 }
 
 dependencies {
-    compileOnly("androidx.annotation:annotation:1.11.0")
-    testImplementation("junit:junit:4.13.2")
+    api(libs.kotlin.stdlib)
+    compileOnly(libs.androidx.annotation)
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.junit)
 }
 
 mavenPublishing {
     coordinates(
         groupId = providers.gradleProperty("GROUP").get(),
         artifactId = "wadb",
-        version = providers.gradleProperty("VERSION_NAME").get()
+        version = libs.versions.wadb.get()
     )
     configure(
         AndroidSingleVariantLibrary(

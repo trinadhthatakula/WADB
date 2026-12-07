@@ -1,0 +1,26 @@
+name: Set up WADB build tools
+description: Install the catalog's JDK and Android SDK platform.
+inputs:
+  distribution:
+    description: JDK distribution
+    default: zulu
+  cache:
+    description: Dependency cache for setup-java
+    default: ''
+runs:
+  using: composite
+  steps:
+    - id: versions
+      shell: bash
+      run: |
+        catalog=gradle/libs.versions.toml
+        echo "java=$(python3 .github/scripts/catalog-version.py ciJdk < "$catalog")" >> "$GITHUB_OUTPUT"
+        echo "sdk=$(python3 .github/scripts/catalog-version.py compileSdk < "$catalog")" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: ${{ inputs.distribution }}
+        java-version: ${{ steps.versions.outputs.java }}
+        cache: ${{ inputs.cache }}
+    - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      with:
+        packages: 'platform-tools platforms;android-${{ steps.versions.outputs.sdk }}.0'

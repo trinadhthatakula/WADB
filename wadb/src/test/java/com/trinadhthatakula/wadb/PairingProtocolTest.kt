@@ -46,6 +46,16 @@ class PairingProtocolTest {
     }
 
     @Test(timeout = 10_000)
+    fun rejectsTheSameCodeOnADifferentTlsChannel() {
+        // The first six bytes encode the code. The remaining bytes come from this TLS session.
+        val otherChannel = firstCode.copyOf().apply { this[lastIndex]++ }
+        val failure = assertThrows(IOException::class.java) {
+            exchangeWithPeer(firstCode, otherChannel)
+        }
+        assertEquals("Wireless debugging pairing authentication failed.", failure.message)
+    }
+
+    @Test(timeout = 10_000)
     fun rejectsAnAuthenticatedPeerWithoutADeviceGuid() {
         val failure = assertThrows(IOException::class.java) {
             exchangeWithPeer(firstCode, firstCode, peerType = 0)

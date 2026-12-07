@@ -41,6 +41,9 @@ jdom = { module = "org.jdom:jdom2", version.ref = "jdom" }
 commons-lang = { module = "org.apache.commons:commons-lang3", version.ref = "commonsLang" }
 http-mime = { module = "org.apache.httpcomponents:httpmime", version.ref = "httpComponents" }
 
+[bundles]
+android-tools = ["bc-pkix", "bc-provider", "guava", "commons-lang", "http-mime"]
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }

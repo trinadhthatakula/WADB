@@ -1,37 +1,38 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id("com.android.application") version "9.5.3"
+    alias(libs.plugins.android.application)
 }
 
 android {
     namespace = "com.trinadhthatakula.wadb.demo"
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 2
-        }
+        version = release(libs.versions.compileSdk.get().toInt())
     }
 
     defaultConfig {
         applicationId = "com.trinadhthatakula.wadb.demo"
-        minSdk = 31
-        targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        minSdk = libs.versions.wirelessMinSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        targetSdk = libs.versions.targetSdk.get().toInt()
+        versionCode = libs.versions.demoCode.get().toInt()
+        versionName = libs.versions.demoName.get()
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
+        targetCompatibility = JavaVersion.toVersion(libs.versions.jvmTarget.get())
     }
 }
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
+        jvmTarget.set(JvmTarget.fromTarget(libs.versions.jvmTarget.get()))
     }
 }
 
 dependencies {
     implementation(project(":wadb"))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.junit)
 }

@@ -3,7 +3,7 @@ name: Publish to Maven Central
 on:
   push:
     branches: [main]
-    paths: [gradle.properties]
+    paths: [gradle/libs.versions.toml]
   workflow_dispatch:
 
 permissions:
@@ -33,13 +33,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
+          catalog=gradle/libs.versions.toml
+          version=$(python3 .github/scripts/catalog-version.py wadb < "$catalog")
           [[ "$version" == *-SNAPSHOT ]] && exit 0
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
           if [[ "$EVENT" == push ]]; then
             # The initial import is released locally; later version bumps publish from main.
             [[ "$BEFORE" == 0000000000000000000000000000000000000000 ]] && exit 0
-            previous=$(git show "${BEFORE}:gradle.properties" | sed -n 's/^VERSION_NAME=//p')
+            if git cat-file -e "${BEFORE}:$catalog"; then
+              previous=$(git show "${BEFORE}:$catalog" | python3 .github/scripts/catalog-version.py wadb)
+            else
+              # Releases through 1.0.0 used gradle.properties.
+              previous=$(git show "${BEFORE}:gradle.properties" | sed -n 's/^VERSION_NAME=//p')
+            fi
             [[ "$previous" == "$version" ]] && exit 0
           fi
           if gh release view "v$version" >/dev/null 2>&1; then exit 0; fi
@@ -59,14 +65,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: ./.github/actions/setup-android
         with:
           distribution: temurin
-          java-version: '21'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
-        with:
-          packages: 'platform-tools platforms;android-37.2'
       - name: Verify the library and demo
         run: ./gradlew :wadb:testDebugUnitTest :wadb:lintRelease :wadb:assembleRelease :demo:assembleDebug :demo:lintDebug
       - name: Check Central for an existing release

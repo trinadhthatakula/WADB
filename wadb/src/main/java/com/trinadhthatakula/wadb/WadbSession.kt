@@ -2,6 +2,7 @@ package com.trinadhthatakula.wadb
 
 import android.annotation.SuppressLint
 import android.net.LocalServerSocket
+import android.net.LocalSocket
 import android.os.Process
 import android.system.Os
 import android.system.OsConstants
@@ -14,6 +15,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.security.GeneralSecurityException
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -126,6 +128,7 @@ class WadbSession private constructor(
         private fun verifyLocalDaemon(wire: AdbWire, timeoutMillis: Int) {
             val name = "wadb-" + UUID.randomUUID()
             val challenge = ByteArray(32).also(SecureRandom()::nextBytes)
+            val response = ByteArray(challenge.size)
             var received = 0
             LocalServerSocket(name).use { server ->
                 wire.readService("localabstract:$name", onOpen = {
@@ -139,20 +142,23 @@ class WadbSession private constructor(
                     } catch (error: android.system.ErrnoException) {
                         throw IOException("Could not verify the local debugging service.", error)
                     }
-                    server.accept().use { peer ->
-                        val uid = peer.peerCredentials.uid
-                        if (uid != Process.SHELL_UID && uid != 0)
-                            throw IOException("The local endpoint is not the Android debugging daemon.")
-                        peer.outputStream.write(challenge)
-                    }
+                    server.accept().use { peer -> writeDaemonChallenge(peer, challenge) }
                 }) { bytes ->
                     if (bytes.size > challenge.size - received) throw IOException("Invalid local daemon response.")
-                    for (byte in bytes) {
-                        if (byte != challenge[received++]) throw IOException("Invalid local daemon response.")
-                    }
+                    bytes.copyInto(response, destinationOffset = received)
+                    received += bytes.size
                 }
             }
             if (received != challenge.size) throw IOException("Incomplete local daemon response.")
+            if (!MessageDigest.isEqual(challenge, response)) throw IOException("Invalid local daemon response.")
+        }
+
+        internal fun writeDaemonChallenge(peer: LocalSocket, challenge: ByteArray) {
+            val uid = peer.peerCredentials.uid
+            if (uid != Process.SHELL_UID && uid != 0) {
+                throw IOException("The local endpoint is not the Android debugging daemon.")
+            }
+            peer.outputStream.write(challenge)
         }
 
         private fun <T> withDeadline(socket: Socket, millis: Int, operation: () -> T): T {

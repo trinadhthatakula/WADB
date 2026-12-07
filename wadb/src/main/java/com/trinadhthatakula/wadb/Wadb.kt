@@ -10,7 +10,7 @@ import java.io.IOException
 
 /** Same-device wireless debugging for an app that has received the user's pairing consent. */
 object Wadb {
-    const val MIN_WIRELESS_DEBUGGING_SDK = 31
+    const val MIN_WIRELESS_DEBUGGING_SDK = BuildConfig.WIRELESS_MIN_SDK
 
     @JvmStatic
     @ChecksSdkIntAtLeast(api = MIN_WIRELESS_DEBUGGING_SDK)

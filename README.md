@@ -1,9 +1,24 @@
 # WADB · Wanda ADB
 
-An Android library for pairing and running shell commands through this device’s
-Wireless debugging service. Android 12 or later is required for
-the public platform TLS exporter. The AAR's manifest minimum is API 28 so Thor
-can include it and show Vision as unavailable on older devices.
+WADB is a tiny local ADB library for Android. It was designed for Thor’s Vision
+work mode and can be embedded in any Android app that needs a user-authorized
+shell on the same device. The published **1.0.0 AAR is 82,508 bytes (80.6 KiB)**.
+It uses Android’s TLS provider and Keystore. Its only declared runtime dependency
+is the Kotlin standard library. The AAR size measures the download from Maven
+Central; an app’s final APK contribution depends on R8 and the code it already
+includes. [Download the release AAR](https://repo.maven.apache.org/maven2/com/trinadhthatakula/wadb/1.0.0/wadb-1.0.0.aar)
+
+WADB discovers the local pairing and connection ports, pairs with Android’s
+six-digit code, verifies the local debugging daemon, and supports both one-shot
+commands with stdout, stderr and exit status, and an interactive terminal that
+keeps its shell state. The demo shows the notification-based pairing flow.
+
+**Wireless debugging through WADB requires Android 12 (API 31) or later.**
+The AAR declares `minSdk 28` so apps supporting Android 9–11 can include it and
+gate the feature with `Wadb.isSupported()`. Android 11 (API 30) has Wireless
+debugging and TLS, but lacks the public TLS keying-material exporter required by
+ADB pairing. Supporting it would require another TLS provider that exposes that
+operation. The demo requires API 31.
 
 ## Install
 
@@ -84,7 +99,7 @@ persist. The PTY echoes input and combines stdout and stderr. Use
 
 ## Build and test
 
-Use JDK 21 and the Android SDK with platform 37.2 installed.
+Use JDK 21 and Android SDK Platform 37 (SDK Manager package `platforms;android-37.0`).
 
 ```sh
 ./gradlew :wadb:testDebugUnitTest :wadb:lintRelease :wadb:assembleRelease
@@ -119,8 +134,9 @@ spake2-boringssl sources. Its license and notices are included in the AAR.
 ## Publishing
 
 The release AAR, sources, Javadoc, and signed Maven metadata use the group
-`com.trinadhthatakula`. The release version comes from `VERSION_NAME` in
-`gradle.properties`. The demo is a separate app module.
+`com.trinadhthatakula`. The `wadb` entry in the Gradle version catalog sets the
+release version. The catalog also holds the Android SDK levels, demo versions,
+and dependency versions. [Version catalog](gradle/libs.versions.toml)
 
 For a local preflight, run `./gradlew :wadb:publishToMavenLocal --no-configuration-cache`.
 To publish from a configured workstation, run `./gradlew :wadb:publishToMavenCentral --no-configuration-cache`.

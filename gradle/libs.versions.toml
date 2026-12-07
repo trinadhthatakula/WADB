@@ -1,0 +1,50 @@
+[versions]
+wadb = "1.0.0"
+demoName = "0.1"
+demoCode = "1"
+minSdk = "28"
+wirelessMinSdk = "31"
+compileSdk = "37"
+targetSdk = "37"
+ciJdk = "21"
+jvmTarget = "17"
+
+agp = "9.5.3"
+mavenPublish = "0.37.0"
+kotlin = "2.4.21"
+# Preserve the published library's Kotlin language, metadata and stdlib baseline for existing hosts.
+#noinspection GradleDependency
+consumerKotlin = "2.2.10"
+annotation = "1.11.0"
+junit = "4.13.2"
+testRunner = "1.7.0"
+
+# Patched transitive build tools used by AGP.
+bouncyCastle = "1.87"
+guava = "33.8.0-jre"
+jose4j = "0.9.7"
+jdom = "2.0.6.1"
+commonsLang = "3.22.0"
+httpComponents = "4.5.14"
+
+[libraries]
+androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "testRunner" }
+junit = { module = "junit:junit", version.ref = "junit" }
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "consumerKotlin" }
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+bc-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncyCastle" }
+bc-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncyCastle" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
+jose4j = { module = "org.bitbucket.b_c:jose4j", version.ref = "jose4j" }
+jdom = { module = "org.jdom:jdom2", version.ref = "jdom" }
+commons-lang = { module = "org.apache.commons:commons-lang3", version.ref = "commonsLang" }
+http-mime = { module = "org.apache.httpcomponents:httpmime", version.ref = "httpComponents" }
+
+[bundles]
+android-tools = ["bc-pkix", "bc-provider", "guava", "commons-lang", "http-mime"]
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }

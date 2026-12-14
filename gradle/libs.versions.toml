@@ -11,10 +11,10 @@ jvmTarget = "17"
 
 agp = "9.5.3"
 mavenPublish = "0.37.0"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # Preserve the published library's Kotlin language, metadata and stdlib baseline for existing hosts.
 #noinspection GradleDependency
-consumerKotlin = "2.2.10"
+consumerKotlin = "2.5.0"
 annotation = "1.11.0"
 junit = "4.13.2"
 testRunner = "1.7.0"

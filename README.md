@@ -2,11 +2,11 @@
 
 WADB is a tiny local ADB library for Android. It was designed for Thor’s Vision
 work mode and can be embedded in any Android app that needs a user-authorized
-shell on the same device. The **1.0.1 AAR is approximately 81 KiB**.
+shell on the same device. The **1.0.2 AAR is approximately 86 KiB**.
 It uses Android’s TLS provider and Keystore. Its only declared runtime dependency
 is the Kotlin standard library. The AAR size measures the download from Maven
 Central; an app’s final APK contribution depends on R8 and the code it already
-includes. [Download the release AAR](https://repo.maven.apache.org/maven2/com/trinadhthatakula/wadb/1.0.1/wadb-1.0.1.aar)
+includes. [Download the release AAR](https://repo.maven.apache.org/maven2/com/trinadhthatakula/wadb/1.0.2/wadb-1.0.2.aar)
 
 WADB discovers the local pairing and connection ports, pairs with Android’s
 six-digit code, verifies the local debugging daemon, and supports both one-shot
@@ -27,7 +27,7 @@ the Android module.
 
 ```kotlin
 dependencies {
-    implementation("com.trinadhthatakula:wadb:1.0.1")
+    implementation("com.trinadhthatakula:wadb:1.0.2")
 }
 ```
 
@@ -38,7 +38,7 @@ is open, Android advertises its temporary port over mDNS. Call
 `Wadb.discoverPairingPort(context, onPortChanged, onError)` on the main thread.
 It reports the local device’s port and reports `null` when the service
 disappears. Close the returned session on the main thread when finished.
-In the local development build, both discovery methods retry a transient Android NSD resolve failure twice while the
+Both discovery methods retry a transient Android NSD resolve failure twice while the
 same advertisement is present. The optional fourth callback, `onUnresolved`,
 receives a `WadbDiscoveryException` with the Android error code and `isTransient`
 when a candidate cannot be resolved. Other advertisements are still processed.
@@ -144,7 +144,7 @@ release version. The catalog also holds the Android SDK levels, demo versions,
 and dependency versions. [Version catalog](gradle/libs.versions.toml)
 
 For a local preflight, run `./gradlew :wadb:publishToMavenLocal --no-configuration-cache`.
-Pass `-PwadbLocalVersion=1.0.2-local.2` to give a local test build a distinct coordinate.
+Pass `-PwadbLocalVersion=1.0.3-local.1` to give a local test build a distinct coordinate.
 To publish from a configured workstation, run `./gradlew :wadb:publishToMavenCentral --no-configuration-cache`.
 The Vanniktech plugin reads the Central Portal token and signing credentials from
 user-level Gradle properties.

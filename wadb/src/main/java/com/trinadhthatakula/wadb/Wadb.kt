@@ -28,7 +28,18 @@ object Wadb {
         context: Context,
         onPortChanged: (Int?) -> Unit,
         onError: (IOException) -> Unit,
-    ): Closeable = AdbDiscovery(context.applicationContext, "_adb-tls-pairing._tcp", onPortChanged, onError).apply { start() }
+    ): Closeable = discoverPairingPort(context, onPortChanged, onError) {}
+
+    /** As above, with a nonterminal diagnostic when an advertised service could not be resolved. */
+    @JvmStatic
+    @MainThread
+    @RequiresApi(MIN_WIRELESS_DEBUGGING_SDK)
+    fun discoverPairingPort(
+        context: Context,
+        onPortChanged: (Int?) -> Unit,
+        onError: (IOException) -> Unit,
+        onUnresolved: (WadbDiscoveryException) -> Unit,
+    ): Closeable = AdbDiscovery(context.applicationContext, "_adb-tls-pairing._tcp", onPortChanged, onError, onUnresolved).apply { start() }
 
     /** Watches the local device's secure ADB connection port. Same lifecycle as [discoverPairingPort]. */
     @JvmStatic
@@ -38,7 +49,18 @@ object Wadb {
         context: Context,
         onPortChanged: (Int?) -> Unit,
         onError: (IOException) -> Unit,
-    ): Closeable = AdbDiscovery(context.applicationContext, "_adb-tls-connect._tcp", onPortChanged, onError).apply { start() }
+    ): Closeable = discoverConnectionPort(context, onPortChanged, onError) {}
+
+    /** As above, with a nonterminal diagnostic when an advertised service could not be resolved. */
+    @JvmStatic
+    @MainThread
+    @RequiresApi(MIN_WIRELESS_DEBUGGING_SDK)
+    fun discoverConnectionPort(
+        context: Context,
+        onPortChanged: (Int?) -> Unit,
+        onError: (IOException) -> Unit,
+        onUnresolved: (WadbDiscoveryException) -> Unit,
+    ): Closeable = AdbDiscovery(context.applicationContext, "_adb-tls-connect._tcp", onPortChanged, onError, onUnresolved).apply { start() }
 
     /** Returns whether this app holds a key for this identity. Device authorization is checked by [connect]. */
     @JvmStatic

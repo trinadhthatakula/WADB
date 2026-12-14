@@ -11,6 +11,16 @@ import java.io.IOException
 import java.net.NetworkInterface
 import java.net.SocketException
 
+private val resolveRetryDelaysMs = longArrayOf(250, 1_000)
+
+/** An Android NSD error. A transient failure can succeed on a subsequent lookup. */
+class WadbDiscoveryException internal constructor(val errorCode: Int) :
+    IOException("Wireless debugging discovery failed (NSD error $errorCode).",
+        if (errorCode == NsdManager.FAILURE_PERMISSION_DENIED) SecurityException("Local network discovery permission is required.") else null) {
+    val isTransient: Boolean get() = errorCode == NsdManager.FAILURE_INTERNAL_ERROR ||
+        errorCode == NsdManager.FAILURE_ALREADY_ACTIVE || errorCode == NsdManager.FAILURE_MAX_LIMIT
+}
+
 /** A short-lived discovery session. Callbacks and close run on the main thread. */
 @Suppress("DEPRECATION") // One-shot resolveService also supports Android 12.
 internal class AdbDiscovery(
@@ -18,13 +28,18 @@ internal class AdbDiscovery(
     private val serviceType: String,
     private val onPortChanged: (Int?) -> Unit,
     private val onError: (IOException) -> Unit,
+    private val onUnresolved: (WadbDiscoveryException) -> Unit,
+    private val resolve: (NsdServiceInfo, NsdManager.ResolveListener) -> Unit =
+        context.getSystemService(NsdManager::class.java)::resolveService,
 ) : NsdManager.DiscoveryListener, Closeable {
     private val nsd = context.getSystemService(NsdManager::class.java)
     private val main = Handler(Looper.getMainLooper())
-    private val found = mutableMapOf<String, NsdServiceInfo>()
-    private val pending = ArrayDeque<NsdServiceInfo>()
+    private class Candidate(val info: NsdServiceInfo, var retries: Int = 0)
+
+    private val found = mutableMapOf<String, Candidate>()
+    private val pending = ArrayDeque<Candidate>()
     private var resolving = false
-    private var active: NsdServiceInfo? = null
+    private var active: Candidate? = null
     private var registered = false
     private var closed = false
 
@@ -36,8 +51,9 @@ internal class AdbDiscovery(
 
     override fun onServiceFound(info: NsdServiceInfo) {
         main.post {
-            if (!closed && found.putIfAbsent(info.serviceName, info) == null) {
-                pending.addLast(info)
+            val entry = Candidate(info)
+            if (!closed && found.putIfAbsent(info.serviceName, entry) == null) {
+                pending.addLast(entry)
                 resolveNext()
             }
         }
@@ -46,8 +62,9 @@ internal class AdbDiscovery(
     override fun onServiceLost(info: NsdServiceInfo) {
         main.post {
             if (closed) return@post
-            val lost = found.remove(info.serviceName)
-            if (lost != null && active === lost) {
+            val lost = found.remove(info.serviceName) ?: return@post
+            main.removeCallbacksAndMessages(lost)
+            if (active === lost) {
                 active = null
                 onPortChanged(null)
             }
@@ -58,12 +75,12 @@ internal class AdbDiscovery(
         if (resolving || closed) return
         while (pending.isNotEmpty()) {
             val entry = pending.removeFirst()
-            if (found[entry.serviceName] !== entry) continue
+            if (found[entry.info.serviceName] !== entry) continue
             resolving = true
             try {
-                nsd.resolveService(entry, object : NsdManager.ResolveListener {
+                resolve(entry.info, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
-                        main.post { resolved(entry, null) }
+                        main.post { resolveFailed(entry, errorCode) }
                     }
                     override fun onServiceResolved(info: NsdServiceInfo) {
                         main.post { resolved(entry, info) }
@@ -77,10 +94,36 @@ internal class AdbDiscovery(
         }
     }
 
-    private fun resolved(entry: NsdServiceInfo, info: NsdServiceInfo?) {
+    private fun resolveFailed(entry: Candidate, errorCode: Int) {
         resolving = false
         if (closed) return
-        if (found[entry.serviceName] === entry && info != null && info.port in 1..65535) {
+        if (found[entry.info.serviceName] === entry) {
+            val error = WadbDiscoveryException(errorCode)
+            if (errorCode == NsdManager.FAILURE_PERMISSION_DENIED) {
+                fail(error)
+                return
+            }
+            val delay = resolveRetryDelaysMs.getOrNull(entry.retries)
+            if (error.isTransient && delay != null) {
+                entry.retries++
+                main.postDelayed({
+                    if (!closed && found[entry.info.serviceName] === entry) {
+                        pending.addLast(entry)
+                        resolveNext()
+                    }
+                }, entry, delay)
+            } else {
+                // A failed advertisement may belong to another device. Keep watching for ours.
+                onUnresolved(error)
+            }
+        }
+        resolveNext()
+    }
+
+    private fun resolved(entry: Candidate, info: NsdServiceInfo) {
+        resolving = false
+        if (closed) return
+        if (found[entry.info.serviceName] === entry && info.port in 1..65535) {
             val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
             val local = addresses.any { address ->
                 address.isLoopbackAddress || try {
@@ -101,7 +144,7 @@ internal class AdbDiscovery(
     override fun onDiscoveryStopped(serviceType: String) = Unit
     override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
     override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-        main.post { fail(IOException("Wireless debugging discovery failed (NSD error $errorCode).")) }
+        main.post { fail(WadbDiscoveryException(errorCode)) }
     }
 
     private fun fail(error: IOException) {
@@ -115,6 +158,7 @@ internal class AdbDiscovery(
         check(Looper.myLooper() == Looper.getMainLooper())
         if (closed) return
         closed = true
+        main.removeCallbacksAndMessages(null)
         if (registered) {
             try {
                 nsd.stopServiceDiscovery(this)

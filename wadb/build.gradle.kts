@@ -53,7 +53,7 @@ mavenPublishing {
     coordinates(
         groupId = providers.gradleProperty("GROUP").get(),
         artifactId = "wadb",
-        version = libs.versions.wadb.get()
+        version = providers.gradleProperty("wadbLocalVersion").getOrElse(libs.versions.wadb.get())
     )
     configure(
         AndroidSingleVariantLibrary(
